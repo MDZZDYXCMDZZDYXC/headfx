@@ -74,6 +74,10 @@ pub enum Error {
     SpreadRange,
     /// Offset out of range.
     OffsetRange { max: f64 },
+    /// Orbit radius out of range.
+    RadiusRange { max: f64 },
+    /// Orbit period out of range.
+    PeriodRange { min: u32, max: u32 },
     /// Unknown step field name.
     UnknownField(String),
     /// Step index out of range.
@@ -84,6 +88,11 @@ pub enum Error {
 
 /// Short alias for results carrying a typed [`Error`].
 pub type Res<T> = Result<T, Error>;
+
+/// Fastest allowed orbit period (ticks per revolution).
+pub const ORBIT_MIN_PERIOD: u32 = 4;
+/// Slowest allowed orbit period (ticks per revolution).
+pub const ORBIT_MAX_PERIOD: u32 = 1200;
 
 /// Runtime state (`dir`, `data_path` and `heads` are not persisted).
 pub struct State {
@@ -289,6 +298,21 @@ pub fn validate_step(st: &State, mut step: Step) -> Res<Step> {
             });
         }
     }
+    if !step.radius.is_finite() || step.radius < 0.0 || step.radius > cfg.max_offset {
+        return Err(Error::RadiusRange {
+            max: cfg.max_offset,
+        });
+    }
+    if step.period < ORBIT_MIN_PERIOD || step.period > ORBIT_MAX_PERIOD {
+        return Err(Error::PeriodRange {
+            min: ORBIT_MIN_PERIOD,
+            max: ORBIT_MAX_PERIOD,
+        });
+    }
+    if !step.phase.is_finite() {
+        step.phase = 0.0;
+    }
+    step.phase = step.phase.rem_euclid(360.0);
     Ok(step)
 }
 
@@ -506,6 +530,28 @@ pub fn set_field(uuid: &str, name: &str, index: usize, field: &str, value: f64) 
                 _ => step.dz = value,
             }
         }
+        "radius" => {
+            if !value.is_finite() || !(0.0..=cfg_max_offset).contains(&value) {
+                return Err(Error::RadiusRange { max: cfg_max_offset });
+            }
+            step.radius = value;
+        }
+        "period" => {
+            let v = round_to_u32(value);
+            if v < ORBIT_MIN_PERIOD || v > ORBIT_MAX_PERIOD {
+                return Err(Error::PeriodRange {
+                    min: ORBIT_MIN_PERIOD,
+                    max: ORBIT_MAX_PERIOD,
+                });
+            }
+            step.period = v;
+        }
+        "phase" => {
+            if !value.is_finite() {
+                return Err(Error::RadiusRange { max: cfg_max_offset });
+            }
+            step.phase = value.rem_euclid(360.0);
+        }
         other => return Err(Error::UnknownField(other.to_string())),
     }
     Ok(())
@@ -553,6 +599,7 @@ pub fn start(uuid: &str, name: &str, loops: Option<u32>) -> Res<usize> {
     st.heads.insert(uuid.to_string(), Playhead {
         step: 0,
         tick: 0,
+        clip_tick: 0,
         loops_left: loops,
     });
     Ok(steps)
@@ -605,12 +652,13 @@ pub fn plan_tick(uuid: &str, budget: &mut i32) -> Option<Vec<Emit>> {
         if head.tick % interval == 0 && *budget > 0 {
             if let Some(particle) = particles::lookup(&step.particle) {
                 let count = step.count.clamp(1, 64);
+                let (dx, dz) = step.offset_at(head.clip_tick);
                 *budget -= count;
                 emits.push(Emit {
                     particle,
-                    dx: step.dx,
+                    dx,
                     dy: step.dy,
-                    dz: step.dz,
+                    dz,
                     spread: step.spread,
                     speed: step.speed,
                     count,
@@ -619,6 +667,7 @@ pub fn plan_tick(uuid: &str, budget: &mut i32) -> Option<Vec<Emit>> {
         }
 
         head.tick += 1;
+        head.clip_tick += 1;
         let mut finished = false;
         if head.tick >= step.duration.max(1) {
             head.tick = 0;

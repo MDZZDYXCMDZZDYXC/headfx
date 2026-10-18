@@ -58,6 +58,12 @@ tick:  0        40       80       120
 | `dx/dy/dz` | 相对头顶锚点的偏移（格） | 0 | -4 ~ 4 |
 | `spread` | 粒子随机扩散半径 | 0.25 | 0 ~ 2 |
 | `speed` | 粒子初速度 | 0 | 0 ~ 2 |
+| `radius` | 环绕半径（0 = 不环绕） | 0 | 0 ~ 4 |
+| `period` | 环绕一圈的 tick 数 | 40 | 4 ~ 1200 |
+| `phase` | 环绕起始相位（度） | 0 | 超过 360 自动归零 |
+
+环绕角度基于一个**跨循环递增**的 tick 计数，因此当 `duration` 与 `period` 相等时，
+每轮循环衔接处不会出现角度跳变，转动是连续的。
 
 `players.json`：
 
@@ -105,7 +111,7 @@ tick:  0        40       80       120
 | 命令 | 说明 |
 |---|---|
 | `/hfx add <片段> <粒子> <持续tick>` | 追加一步（其余参数取默认值） |
-| `/hfx set <片段> <序号> <字段> <值>` | 字段：`count` `duration` `interval` `speed` `spread` `dx` `dy` `dz` |
+| `/hfx set <片段> <序号> <字段> <值>` | 字段：`count` `duration` `interval` `speed` `spread` `dx` `dy` `dz` `radius` `period` `phase` |
 | `/hfx rm <片段> <序号>` | 删除某一步（序号从 1 开始） |
 
 ### 播放控制
@@ -124,6 +130,49 @@ tick:  0        40       80       120
 | `/hfx admin reload` | 重新读取 `config.json` |
 | `/hfx admin stop <玩家>` | 强制停止某位玩家（支持离线玩家） |
 | `/hfx admin quota <玩家> <上限>` | 单独设置某玩家的片段上限，`0` 表示恢复默认 |
+
+### 命令与权限
+
+所有命令注册在同一个权限节点 `headfx:command.use` 下（默认 `allow`）；
+`admin` 子命令另外要求运行者权限等级 ≥ 2。
+
+| 命令 | 权限 | 说明 |
+|---|---|---|
+| `/headfx`、`/hfx` | `headfx:command.use` | 头顶循环粒子特效主命令 |
+| `/hfx help` | `headfx:command.use` | 显示命令总览 |
+| `/hfx list` | `headfx:command.use` | 列出自己的片段、步数、循环时长与配额占用 |
+| `/hfx new <名称>` | `headfx:command.use` | 新建空片段 |
+| `/hfx del <片段>` | `headfx:command.use` | 删除片段 |
+| `/hfx show <片段>` | `headfx:command.use` | 查看片段的每一步 |
+| `/hfx clear <片段>` | `headfx:command.use` | 清空片段步骤但保留片段 |
+| `/hfx add <片段> <粒子> <持续tick>` | `headfx:command.use` | 追加一步（20 tick = 1 秒） |
+| `/hfx set <片段> <序号> <字段> <值>` | `headfx:command.use` | 修改某一步的数值字段 |
+| `/hfx rm <片段> <序号>` | `headfx:command.use` | 删除某一步 |
+| `/hfx play <片段>` | `headfx:command.use` | 循环播放片段 |
+| `/hfx once <片段>` | `headfx:command.use` | 只播一轮（预览） |
+| `/hfx stop` | `headfx:command.use` | 停止头顶特效 |
+| `/hfx particles [页码]` | `headfx:command.use` | 列出可用粒子名 |
+| `/hfx admin info` | `headfx:command.use` + 权限等级 2 | 查看档案/片段/播放中数量与当前配额 |
+| `/hfx admin reload` | `headfx:command.use` + 权限等级 2 | 重新载入 `config.json` |
+| `/hfx admin stop <玩家>` | `headfx:command.use` + 权限等级 2 | 强制停止某位玩家的特效 |
+| `/hfx admin quota <玩家> <上限>` | `headfx:command.use` + 权限等级 2 | 设置单人片段上限，`0` 恢复默认 |
+
+### 示例：头顶转圈光环
+
+```bash
+/hfx new ring
+/hfx add ring end_rod 24
+/hfx set ring 1 radius 1.1
+/hfx set ring 1 period 24
+/hfx set ring 1 interval 1
+/hfx set ring 1 count 1
+/hfx set ring 1 spread 0.03
+/hfx set ring 1 dy 0.25
+/hfx play ring
+```
+
+`period 24` 表示 1.2 秒转一圈；`interval 1` 每 tick 都发射，一圈采样 24 个点（每 15° 一个）。
+想转得更快就调小 `period`，想把光环撑大就调大 `radius`。
 
 ### 示例：三步循环的「火焰 + 末地烛 + 心」
 
@@ -233,6 +282,7 @@ headfx/
 5. **重启后从头播放**：`active` 片段名持久化，但播放进度不持久化。
 6. **修改正在播放的片段会重置进度**：`add` / `rm` / `clear` 后时间线回到第一步。
 7. **只有两种语言**：英文与简体中文；`zh_tw` / `zh_hk` 回落到简体中文，其他语言回落英文。
+8. **环绕只在水平面内**：角度绕 Y 轴旋转，暂不支持倾斜的光环平面。
 
 ## 八、后续可扩展方向
 

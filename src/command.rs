@@ -783,6 +783,9 @@ impl CommandSuggestionHandler for FieldSuggestions {
                 "dx",
                 "dy",
                 "dz",
+                "radius",
+                "period",
+                "phase",
             ],
         )
     }

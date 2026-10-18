@@ -59,7 +59,7 @@ impl Lang {
                 /hfx list — my clips\n\
                 /hfx new <name> — create a clip\n\
                 /hfx add <clip> <particle> <duration_ticks> — append a step (20 ticks = 1s)\n\
-                /hfx set <clip> <step> <field> <value> — fields: count duration interval speed spread dx dy dz\n\
+                /hfx set <clip> <step> <field> <value> — fields: count duration interval speed spread dx dy dz radius period phase\n\
                 /hfx rm <clip> <step> — remove a step\n\
                 /hfx show <clip> — inspect steps\n\
                 /hfx clear <clip> — drop all steps\n\
@@ -74,7 +74,7 @@ impl Lang {
                 /hfx list — 我的片段\n\
                 /hfx new <名称> — 新建片段\n\
                 /hfx add <片段> <粒子> <持续tick> — 追加一步（20tick=1秒）\n\
-                /hfx set <片段> <序号> <字段> <值> — 字段：count duration interval speed spread dx dy dz\n\
+                /hfx set <片段> <序号> <字段> <值> — 字段：count duration interval speed spread dx dy dz radius period phase\n\
                 /hfx rm <片段> <序号> — 删除一步\n\
                 /hfx show <片段> — 查看步骤\n\
                 /hfx clear <片段> — 清空步骤\n\
@@ -133,8 +133,8 @@ impl Lang {
     #[must_use]
     pub fn usage_set(&self) -> &'static str {
         self.pick(
-            "Usage: /hfx set <clip> <step> <field> <value> (fields: count duration interval speed spread dx dy dz)",
-            "用法：/hfx set <片段> <序号> <字段> <值>（字段：count duration interval speed spread dx dy dz）",
+            "Usage: /hfx set <clip> <step> <field> <value> (fields: count duration interval speed spread dx dy dz radius period phase)",
+            "用法：/hfx set <片段> <序号> <字段> <值>（字段：count duration interval speed spread dx dy dz radius period phase）",
         )
     }
 
@@ -255,9 +255,27 @@ impl Lang {
     /// One step of a clip.
     #[must_use]
     pub fn step_line(&self, index: usize, step: &Step) -> String {
+        let orbit = if step.orbits() {
+            match self {
+                Lang::En => format!(
+                    ", orbit r{radius:.1}/{period}t at {phase:.0}deg",
+                    radius = step.radius,
+                    period = step.period,
+                    phase = step.phase
+                ),
+                Lang::Zh => format!(
+                    "，环绕 r{radius:.1}/{period}t 相位{phase:.0}°",
+                    radius = step.radius,
+                    period = step.period,
+                    phase = step.phase
+                ),
+            }
+        } else {
+            String::new()
+        };
         match self {
             Lang::En => format!(
-                "{index}. {} x{} / {}t every {}t  offset({:.1},{:.1},{:.1}) spread{:.2} speed{:.2}",
+                "{index}. {} x{} / {}t every {}t  offset({:.1},{:.1},{:.1}) spread{:.2} speed{:.2}{orbit}",
                 step.particle,
                 step.count,
                 step.duration,
@@ -269,7 +287,7 @@ impl Lang {
                 step.speed
             ),
             Lang::Zh => format!(
-                "{index}. {} x{} / {}t 间隔{}t 偏移({:.1},{:.1},{:.1}) 扩散{:.2} 速度{:.2}",
+                "{index}. {} x{} / {}t 间隔{}t 偏移({:.1},{:.1},{:.1}) 扩散{:.2} 速度{:.2}{orbit}",
                 step.particle,
                 step.count,
                 step.duration,
@@ -599,11 +617,25 @@ impl Lang {
                 format!("偏移需在 -{max}~{max} 之间")
             }
 
+            (Lang::En, Error::RadiusRange { max }) => {
+                format!("Orbit radius must be between 0 and {max}.")
+            }
+            (Lang::Zh, Error::RadiusRange { max }) => {
+                format!("环绕半径需在 0~{max} 之间")
+            }
+
+            (Lang::En, Error::PeriodRange { min, max }) => {
+                format!("Orbit period must be {min}-{max} ticks per revolution.")
+            }
+            (Lang::Zh, Error::PeriodRange { min, max }) => {
+                format!("环绕周期需在 {min}~{max} tick 之间（一圈）")
+            }
+
             (Lang::En, Error::UnknownField(field)) => format!(
-                "Unknown field `{field}`. Available: count duration interval speed spread dx dy dz."
+                "Unknown field `{field}`. Available: count duration interval speed spread dx dy dz radius period phase."
             ),
             (Lang::Zh, Error::UnknownField(field)) => format!(
-                "未知字段 `{field}`，可用：count duration interval speed spread dx dy dz"
+                "未知字段 `{field}`，可用：count duration interval speed spread dx dy dz radius period phase"
             ),
 
             (Lang::En, Error::IndexRange { max }) => {

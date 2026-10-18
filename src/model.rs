@@ -33,6 +33,15 @@ pub struct Step {
     /// 粒子随机扩散半径。
     #[serde(default = "default_spread")]
     pub spread: f64,
+    /// 环绕半径（格）；`0` 表示不环绕，直接用 `dx/dz`。
+    #[serde(default)]
+    pub radius: f64,
+    /// 环绕一圈所需的 tick 数（20 tick = 1 秒）。
+    #[serde(default = "default_period")]
+    pub period: u32,
+    /// 环绕起始相位（度）。
+    #[serde(default)]
+    pub phase: f64,
 }
 
 fn default_count() -> i32 {
@@ -51,6 +60,10 @@ fn default_spread() -> f64 {
     0.25
 }
 
+fn default_period() -> u32 {
+    40
+}
+
 impl Step {
     /// Build a step with the minimum arguments; the rest use defaults.
     #[must_use]
@@ -65,7 +78,34 @@ impl Step {
             interval: default_interval(),
             speed: 0.0,
             spread: default_spread(),
+            radius: 0.0,
+            period: default_period(),
+            phase: 0.0,
         }
+    }
+
+    /// Whether this step orbits around the head anchor.
+    #[must_use]
+    pub fn orbits(&self) -> bool {
+        self.radius > 0.0 && self.period > 0
+    }
+
+    /// Orbit offset for a given tick inside the clip.
+    ///
+    /// `clip_tick` keeps counting across loop boundaries so the motion stays
+    /// continuous instead of snapping back to the start angle each cycle.
+    #[must_use]
+    pub fn offset_at(&self, clip_tick: u64) -> (f64, f64) {
+        if !self.orbits() {
+            return (self.dx, self.dz);
+        }
+        let phase = self.phase.to_radians();
+        let theta =
+            std::f64::consts::TAU * (clip_tick as f64) / f64::from(self.period.max(1)) + phase;
+        (
+            self.dx + self.radius * theta.cos(),
+            self.dz + self.radius * theta.sin(),
+        )
     }
 }
 
@@ -174,6 +214,8 @@ pub struct Playhead {
     pub step: usize,
     /// 当前步骤内已过的 tick。
     pub tick: u32,
+    /// 片段内累计 tick（跨循环递增，供环绕角度使用）。
+    pub clip_tick: u64,
     /// `None` 表示无限循环；`Some(n)` 表示还剩 n 轮，用于 `/hfx once`。
     pub loops_left: Option<u32>,
 }

@@ -59,6 +59,12 @@ Fields of a step:
 | `dx/dy/dz` | Offset from the head anchor (blocks) | 0 | −4 – 4 |
 | `spread` | Random spread radius | 0.25 | 0 – 2 |
 | `speed` | Initial particle speed | 0 | 0 – 2 |
+| `radius` | Orbit radius around the anchor (0 = static) | 0 | 0 – 4 |
+| `period` | Ticks per full revolution | 40 | 4 – 1200 |
+| `phase` | Starting angle of the orbit (degrees) | 0 | wraps at 360 |
+
+Orbit motion uses a per-clip tick counter that keeps running across loop boundaries, so when
+`duration` equals `period` the rotation is seamless (no jump at the end of each cycle).
 
 `players.json`:
 
@@ -107,7 +113,7 @@ Prefix `/headfx`, alias `/hfx`. Everything except `admin` must be run by a playe
 | Command | Description |
 |---|---|
 | `/hfx add <clip> <particle> <duration_ticks>` | Append a step (other fields take defaults) |
-| `/hfx set <clip> <step> <field> <value>` | Fields: `count` `duration` `interval` `speed` `spread` `dx` `dy` `dz` |
+| `/hfx set <clip> <step> <field> <value>` | Fields: `count` `duration` `interval` `speed` `spread` `dx` `dy` `dz` `radius` `period` `phase` |
 | `/hfx rm <clip> <step>` | Remove a step (1-based index) |
 
 ### Playback
@@ -126,6 +132,49 @@ Prefix `/headfx`, alias `/hfx`. Everything except `admin` must be run by a playe
 | `/hfx admin reload` | Re-read `config.json` |
 | `/hfx admin stop <player>` | Force-stop a player (offline players included) |
 | `/hfx admin quota <player> <limit>` | Per-player clip limit; `0` restores the default |
+
+### Command permissions
+
+Every command is registered under the `headfx:command.use` node (default: `allow`). The
+`admin` subcommands additionally require permission level ≥ 2 at runtime.
+
+| Command | Permission | Description |
+|---|---|---|
+| `/headfx`, `/hfx` | `headfx:command.use` | Looping particle effects above your head |
+| `/hfx help` | `headfx:command.use` | Show the command overview |
+| `/hfx list` | `headfx:command.use` | List your clips with step counts, cycle length and quota usage |
+| `/hfx new <name>` | `headfx:command.use` | Create a new empty clip |
+| `/hfx del <clip>` | `headfx:command.use` | Delete one of your clips |
+| `/hfx show <clip>` | `headfx:command.use` | Show every step of a clip |
+| `/hfx clear <clip>` | `headfx:command.use` | Remove all steps from a clip |
+| `/hfx add <clip> <particle> <duration_ticks>` | `headfx:command.use` | Append a step to a clip (20 ticks = 1 second) |
+| `/hfx set <clip> <step> <field> <value>` | `headfx:command.use` | Change one numeric field of a step |
+| `/hfx rm <clip> <step>` | `headfx:command.use` | Remove a step from a clip |
+| `/hfx play <clip>` | `headfx:command.use` | Loop a clip above your head |
+| `/hfx once <clip>` | `headfx:command.use` | Play a clip a single time (preview) |
+| `/hfx stop` | `headfx:command.use` | Stop your head effect |
+| `/hfx particles [page]` | `headfx:command.use` | List available particle names |
+| `/hfx admin info` | `headfx:command.use` + op level 2 | Show profile, clip and playback counts plus current quotas |
+| `/hfx admin reload` | `headfx:command.use` + op level 2 | Reload `config.json` |
+| `/hfx admin stop <player>` | `headfx:command.use` + op level 2 | Force-stop another player's effect |
+| `/hfx admin quota <player> <limit>` | `headfx:command.use` + op level 2 | Set a per-player clip limit; `0` restores the default |
+
+### Example: a halo circling above the head
+
+```bash
+/hfx new ring
+/hfx add ring end_rod 24
+/hfx set ring 1 radius 1.1
+/hfx set ring 1 period 24
+/hfx set ring 1 interval 1
+/hfx set ring 1 count 1
+/hfx set ring 1 spread 0.03
+/hfx set ring 1 dy 0.25
+/hfx play ring
+```
+
+`period 24` = 1.2 s per revolution; `interval 1` emits on every tick, so the ring is sampled
+every 15°. Lower `period` to spin faster, raise `radius` to widen the halo.
 
 ### Example: a three-step loop
 
@@ -239,6 +288,8 @@ headfx/
 6. **Editing the active clip restarts it** — `add` / `rm` / `clear` send the timeline back to step 1.
 7. **Two languages only** — English and Simplified Chinese; `zh_tw` / `zh_hk` fall back to
    Simplified Chinese, all other locales to English.
+8. **Orbits are horizontal only** — the angle rotates around the Y axis; tilted ring planes are
+   not supported yet.
 
 ## 8. Possible extensions
 

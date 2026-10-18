@@ -52,7 +52,7 @@ impl Plugin for HeadFx {
     fn on_load(&self, context: Context) -> pumpkin_plugin_api::Result<()> {
         context.register_permission(&Permission {
             node: command::PERM_NODE.to_string(),
-            description: "使用头顶粒子特效命令".to_string(),
+            description: "Use HeadFX commands to play particle effects above your head".to_string(),
             default: PermissionDefault::Allow,
             children: Vec::new(),
         })?;
