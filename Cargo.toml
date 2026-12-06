@@ -1,6 +1,6 @@
 [package]
 name = "headfx"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Per-player looping particle effects above the head for the Pumpkin Minecraft server"
 license = "MIT"
@@ -9,7 +9,7 @@ license = "MIT"
 crate-type = ["cdylib"]
 
 [dependencies]
-pumpkin-plugin-api = "0.2"
+pumpkin-plugin-api = { version = "0.2.2+26.3-26.60", git = "https://github.com/Pumpkin-MC/Pumpkin", rev = "c48fa2510c7f22aa146d1e6c9caf062800099fdd" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
