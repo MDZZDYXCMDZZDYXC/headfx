@@ -230,20 +230,20 @@ Resolution order:
 
 ## 5. Build and deploy
 
-Requires Rust 1.82+ with the `wasm32-wasip2` target.
+Requires a Rust toolchain with the `wasm32-wasip3` target (Rust 1.100+).
 
 ```bash
-rustup target add wasm32-wasip2
+rustup target add wasm32-wasip3
 cd headfx
-cargo build --release            # .cargo/config.toml already targets wasm32-wasip2
+cargo build --release            # .cargo/config.toml already targets wasm32-wasip3
 ```
 
-Artifact: `target/wasm32-wasip2/release/headfx.wasm` (~650 KB).
+Artifact: `target/wasm32-wasip3/release/headfx.wasm` (~650 KB).
 
 Deploy:
 
 ```bash
-cp target/wasm32-wasip2/release/headfx.wasm <server>/plugins/headfx.wasm
+cp target/wasm32-wasip3/release/headfx.wasm <server>/plugins/headfx.wasm
 ```
 
 Grant only the file permissions this plugin needs in `pumpkin.toml`:
@@ -260,7 +260,7 @@ No network access and no environment variables are required.
 
 ```
 headfx/
-├── .cargo/config.toml     # target = wasm32-wasip2
+├── .cargo/config.toml     # target = wasm32-wasip3
 ├── Cargo.toml
 ├── README.md              # English (this file)
 ├── README.zh-CN.md        # 简体中文

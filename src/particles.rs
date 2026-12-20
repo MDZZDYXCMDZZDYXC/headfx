@@ -71,7 +71,6 @@ pub static PARTICLES: &[(&str, Particle)] = &[
     ("reset_mob_growth", Particle::ResetMobGrowth),
     ("item_slime", Particle::ItemSlime),
     ("item_cobweb", Particle::ItemCobweb),
-    ("item_snowball", Particle::ItemSnowball),
     ("large_smoke", Particle::LargeSmoke),
     ("lava", Particle::Lava),
     ("mycelium", Particle::Mycelium),
@@ -126,7 +125,10 @@ pub static PARTICLES: &[(&str, Particle)] = &[
     ("egg_crack", Particle::EggCrack),
     ("dust_plume", Particle::DustPlume),
     ("trial_spawner_detection", Particle::TrialSpawnerDetection),
-    ("trial_spawner_detection_ominous", Particle::TrialSpawnerDetectionOminous),
+    (
+        "trial_spawner_detection_ominous",
+        Particle::TrialSpawnerDetectionOminous,
+    ),
     ("vault_connection", Particle::VaultConnection),
     ("dust_pillar", Particle::DustPillar),
     ("ominous_spawning", Particle::OminousSpawning),
@@ -143,10 +145,7 @@ pub fn lookup(name: &str) -> Option<Particle> {
     let trimmed = name.trim().to_ascii_lowercase();
     let bare = trimmed.strip_prefix("minecraft:").unwrap_or(&trimmed);
     let norm = bare.replace('-', "_");
-    PARTICLES
-        .iter()
-        .find(|(n, _)| *n == norm)
-        .map(|(_, p)| *p)
+    PARTICLES.iter().find(|(n, _)| *n == norm).map(|(_, p)| *p)
 }
 
 /// 该粒子是否可以无附加数据地渲染。

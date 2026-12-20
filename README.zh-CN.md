@@ -229,20 +229,20 @@ tick:  0        40       80       120
 
 ## 五、构建与部署
 
-前置：Rust 1.82+，已安装 `wasm32-wasip2` 目标。
+前置：提供 `wasm32-wasip3` 目标的 Rust 工具链（Rust 1.100+）。
 
 ```bash
-rustup target add wasm32-wasip2
+rustup target add wasm32-wasip3
 cd headfx
-cargo build --release            # .cargo/config.toml 已指定 wasm32-wasip2
+cargo build --release            # .cargo/config.toml 已指定 wasm32-wasip3
 ```
 
-产物：`target/wasm32-wasip2/release/headfx.wasm`（约 660 KB）。
+产物：`target/wasm32-wasip3/release/headfx.wasm`（约 660 KB）。
 
 部署：
 
 ```bash
-cp target/wasm32-wasip2/release/headfx.wasm <服务端>/plugins/headfx.wasm
+cp target/wasm32-wasip3/release/headfx.wasm <服务端>/plugins/headfx.wasm
 ```
 
 `pumpkin.toml` 里只给这个插件放行文件权限：
@@ -259,7 +259,7 @@ max_memory_mb = 64
 
 ```
 headfx/
-├── .cargo/config.toml     # target = wasm32-wasip2
+├── .cargo/config.toml     # target = wasm32-wasip3
 ├── Cargo.toml
 └── src/
     ├── lib.rs             # 插件入口、每 tick 主循环、加入/离开事件

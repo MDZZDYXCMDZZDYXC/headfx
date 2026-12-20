@@ -104,7 +104,7 @@ fn is_admin(sender: &CommandSender) -> bool {
 struct HelpHandler;
 
 impl CommandHandler for HelpHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -123,7 +123,7 @@ impl CommandHandler for HelpHandler {
 struct ListHandler;
 
 impl CommandHandler for ListHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -177,7 +177,7 @@ impl CommandHandler for ListHandler {
 struct NewHandler;
 
 impl CommandHandler for NewHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -206,7 +206,7 @@ impl CommandHandler for NewHandler {
 struct DelHandler;
 
 impl CommandHandler for DelHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -236,7 +236,7 @@ impl CommandHandler for DelHandler {
 struct ShowHandler;
 
 impl CommandHandler for ShowHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -263,7 +263,10 @@ impl CommandHandler for ShowHandler {
                 return Ok(0);
             };
             let Some(clip) = profile.clip(&name) else {
-                fail(&sender, &lang.error(&store::Error::ClipNotFound(name.clone())));
+                fail(
+                    &sender,
+                    &lang.error(&store::Error::ClipNotFound(name.clone())),
+                );
                 return Ok(0);
             };
             let mut body = lang.show_header(
@@ -290,7 +293,7 @@ impl CommandHandler for ShowHandler {
 struct ClearHandler;
 
 impl CommandHandler for ClearHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -324,7 +327,7 @@ impl CommandHandler for ClearHandler {
 struct AddHandler;
 
 impl CommandHandler for AddHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -360,7 +363,7 @@ impl CommandHandler for AddHandler {
 struct RmHandler;
 
 impl CommandHandler for RmHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -392,7 +395,7 @@ impl CommandHandler for RmHandler {
 struct SetHandler;
 
 impl CommandHandler for SetHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -417,7 +420,10 @@ impl CommandHandler for SetHandler {
         match store::set_field(&ctx.uuid, &clip, index, &field, value) {
             Ok(()) => {
                 store::save_if_changed();
-                reply(&sender, &lang.step_field_set(index, &field.to_ascii_lowercase(), value));
+                reply(
+                    &sender,
+                    &lang.step_field_set(index, &field.to_ascii_lowercase(), value),
+                );
             }
             Err(err) => fail(&sender, &lang.error(&err)),
         }
@@ -432,7 +438,7 @@ impl CommandHandler for SetHandler {
 struct PlayHandler;
 
 impl CommandHandler for PlayHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -462,7 +468,7 @@ impl CommandHandler for PlayHandler {
 struct OnceHandler;
 
 impl CommandHandler for OnceHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -492,7 +498,7 @@ impl CommandHandler for OnceHandler {
 struct StopHandler;
 
 impl CommandHandler for StopHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -520,7 +526,7 @@ impl CommandHandler for StopHandler {
 struct ParticlesHandler;
 
 impl CommandHandler for ParticlesHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -552,7 +558,7 @@ impl CommandHandler for ParticlesHandler {
 struct AdminReloadHandler;
 
 impl CommandHandler for AdminReloadHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -573,7 +579,7 @@ impl CommandHandler for AdminReloadHandler {
 struct AdminStopHandler;
 
 impl CommandHandler for AdminStopHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         server: Server,
@@ -606,7 +612,7 @@ impl CommandHandler for AdminStopHandler {
 struct AdminQuotaHandler;
 
 impl CommandHandler for AdminQuotaHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         server: Server,
@@ -649,7 +655,7 @@ impl CommandHandler for AdminQuotaHandler {
 struct AdminInfoHandler;
 
 impl CommandHandler for AdminInfoHandler {
-    fn handle(
+    async fn handle(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -675,10 +681,7 @@ impl CommandHandler for AdminInfoHandler {
                 None => lang.error(&store::Error::NotReady),
             }
         };
-        reply(
-            &sender,
-            &lang.admin_info(profiles, clips, playing, &limits),
-        );
+        reply(&sender, &lang.admin_info(profiles, clips, playing, &limits));
         Ok(1)
     }
 }
@@ -691,9 +694,7 @@ fn resolve_uuid(server: &Server, name: &str) -> Option<String> {
         return Some(uuid);
     }
     let guard = store::state();
-    guard
-        .as_ref()
-        .and_then(|st| st.data.uuid_by_name(name))
+    guard.as_ref().and_then(|st| st.data.uuid_by_name(name))
 }
 
 // ---------------------------------------------------------------------------
@@ -724,7 +725,7 @@ fn narrow(request: &SuggestionRequest, candidates: &[&str]) -> CommandSuggestion
 struct ClipSuggestions;
 
 impl CommandSuggestionHandler for ClipSuggestions {
-    fn suggest(
+    async fn suggest(
         &self,
         sender: CommandSender,
         _server: Server,
@@ -751,7 +752,7 @@ impl CommandSuggestionHandler for ClipSuggestions {
 struct ParticleSuggestions;
 
 impl CommandSuggestionHandler for ParticleSuggestions {
-    fn suggest(
+    async fn suggest(
         &self,
         _sender: CommandSender,
         _server: Server,
@@ -766,7 +767,7 @@ impl CommandSuggestionHandler for ParticleSuggestions {
 struct FieldSuggestions;
 
 impl CommandSuggestionHandler for FieldSuggestions {
-    fn suggest(
+    async fn suggest(
         &self,
         _sender: CommandSender,
         _server: Server,
@@ -775,17 +776,8 @@ impl CommandSuggestionHandler for FieldSuggestions {
         narrow(
             &request,
             &[
-                "count",
-                "duration",
-                "interval",
-                "speed",
-                "spread",
-                "dx",
-                "dy",
-                "dz",
-                "radius",
-                "period",
-                "phase",
+                "count", "duration", "interval", "speed", "spread", "dx", "dy", "dz", "radius",
+                "period", "phase",
             ],
         )
     }
@@ -795,7 +787,7 @@ impl CommandSuggestionHandler for FieldSuggestions {
 struct PlayerSuggestions;
 
 impl CommandSuggestionHandler for PlayerSuggestions {
-    fn suggest(
+    async fn suggest(
         &self,
         _sender: CommandSender,
         server: Server,
@@ -825,10 +817,7 @@ pub fn build() -> Command {
     let names = ["headfx".to_string(), "hfx".to_string()];
     let desc = "Looping particle effects above your head";
 
-    let clip_node = || {
-        CommandNode::argument("clip", &STR)
-            .suggest(ClipSuggestions)
-    };
+    let clip_node = || CommandNode::argument("clip", &STR).suggest(ClipSuggestions);
 
     Command::new(&names, desc)
         .execute(HelpHandler)
@@ -849,30 +838,29 @@ pub fn build() -> Command {
                 clip_node().then(
                     CommandNode::argument("particle", &STR)
                         .suggest(ParticleSuggestions)
-                        .then(
-                            CommandNode::argument("duration", &INT).execute(AddHandler),
-                        ),
+                        .then(CommandNode::argument("duration", &INT).execute(AddHandler)),
                 ),
             ),
         )
         .then(
-            CommandNode::literal("rm").then(clip_node().then(
-                CommandNode::argument("index", &INT).execute(RmHandler),
-            )),
+            CommandNode::literal("rm")
+                .then(clip_node().then(CommandNode::argument("index", &INT).execute(RmHandler))),
         )
         .then(
-            CommandNode::literal("set").then(clip_node().then(
-                CommandNode::argument("index", &INT).then(
-                    CommandNode::argument("field", &STR)
-                        .suggest(FieldSuggestions)
-                        .then(CommandNode::argument("value", &NUM).execute(SetHandler)),
+            CommandNode::literal("set").then(
+                clip_node().then(
+                    CommandNode::argument("index", &INT).then(
+                        CommandNode::argument("field", &STR)
+                            .suggest(FieldSuggestions)
+                            .then(CommandNode::argument("value", &NUM).execute(SetHandler)),
+                    ),
                 ),
-            )),
+            ),
         )
         .then(
-            CommandNode::literal("particles").execute(ParticlesHandler).then(
-                CommandNode::argument("page", &INT).execute(ParticlesHandler),
-            ),
+            CommandNode::literal("particles")
+                .execute(ParticlesHandler)
+                .then(CommandNode::argument("page", &INT).execute(ParticlesHandler)),
         )
         .then(
             CommandNode::literal("admin")

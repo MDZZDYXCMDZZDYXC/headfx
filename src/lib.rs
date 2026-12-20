@@ -20,14 +20,13 @@ mod model;
 mod particles;
 mod store;
 
-use pumpkin_plugin_api::events::{EventPriority, EventHandler, PlayerJoinEvent, PlayerLeaveEvent};
+use pumpkin_plugin_api::events::{
+    EventHandler, EventPriority, EventRef, PlayerJoinEvent, PlayerLeaveEvent,
+};
 use pumpkin_plugin_api::logging::{LogLevel, log};
 use pumpkin_plugin_api::permission::{Permission, PermissionDefault};
 use pumpkin_plugin_api::permissions::{FS_READ_DATA, FS_WRITE_DATA};
-use pumpkin_plugin_api::scheduler::SchedulerExt;
-use pumpkin_plugin_api::wit::pumpkin::plugin::event::{
-    PlayerJoinEventData, PlayerLeaveEventData,
-};
+use pumpkin_plugin_api::scheduler::schedule_repeating_task;
 use pumpkin_plugin_api::{Context, Plugin, PluginMetadata, Server, register_plugin};
 
 struct HeadFx;
@@ -42,14 +41,15 @@ impl Plugin for HeadFx {
             name: "headfx".into(),
             version: env!("CARGO_PKG_VERSION").into(),
             authors: vec!["WorkBuddy".into()],
-            description: "玩家头顶循环粒子特效：每人可自建片段，配额可控 / Per-player looping head particles"
-                .into(),
+            description:
+                "玩家头顶循环粒子特效：每人可自建片段，配额可控 / Per-player looping head particles"
+                    .into(),
             dependencies: Vec::new(),
             permissions: vec![FS_READ_DATA.to_string(), FS_WRITE_DATA.to_string()],
         }
     }
 
-    fn on_load(&self, context: Context) -> pumpkin_plugin_api::Result<()> {
+    async fn on_load(&self, context: Context) -> pumpkin_plugin_api::Result<()> {
         context.register_permission(&Permission {
             node: command::PERM_NODE.to_string(),
             description: "Use HeadFX commands to play particle effects above your head".to_string(),
@@ -58,13 +58,25 @@ impl Plugin for HeadFx {
         })?;
 
         store::init(&context.get_data_folder());
-        context.register_command(command::build(), command::PERM_NODE);
+        context
+            .register_command(command::build(), command::PERM_NODE.to_string())
+            .await;
 
-        context.register_event_handler(JoinHandler, EventPriority::Normal, false)?;
-        context.register_event_handler(LeaveHandler, EventPriority::Normal, false)?;
+        context.register_event_handler::<PlayerJoinEvent, _>(
+            JoinHandler,
+            EventPriority::Normal,
+            false,
+        );
+        context.register_event_handler::<PlayerLeaveEvent, _>(
+            LeaveHandler,
+            EventPriority::Normal,
+            false,
+        );
 
         // 每 tick 推进一次时间线。20 tick = 1 秒。
-        context.schedule_repeating_task(1, 1, |server| tick(&server));
+        schedule_repeating_task(1, 1, |server| async move {
+            tick(&server).await;
+        });
 
         log(
             LogLevel::Info,
@@ -73,7 +85,7 @@ impl Plugin for HeadFx {
         Ok(())
     }
 
-    fn on_unload(&self, _context: Context) -> pumpkin_plugin_api::Result<()> {
+    async fn on_unload(&self, _context: Context) -> pumpkin_plugin_api::Result<()> {
         store::save();
         *store::state() = None;
         log(LogLevel::Info, "headfx unloaded, player clips saved");
@@ -88,7 +100,7 @@ register_plugin!(HeadFx);
 /// 锁的边界很重要：`plan_tick` 只在内部持锁，返回后立刻释放；
 /// 之后的 `get_position` / `get_world` / `spawn_particle` 都是宿主调用，
 /// 绝不能与插件状态锁交叉持有（否则宿主会判定同步重入并销毁插件）。
-fn tick(server: &Server) {
+async fn tick(server: &Server) {
     let players = server.get_all_players();
     if players.is_empty() {
         return;
@@ -136,13 +148,15 @@ fn tick(server: &Server) {
 struct JoinHandler;
 
 impl EventHandler<PlayerJoinEvent> for JoinHandler {
-    fn handle(&self, _server: Server, data: PlayerJoinEventData) -> PlayerJoinEventData {
+    async fn handle(&self, _server: Server, event: EventRef<'_, PlayerJoinEvent>) {
+        let Ok(data) = event.get() else {
+            return;
+        };
         let uuid = data.player.get_id().to_string();
         let name = data.player.get_name();
         if store::ensure_profile(&uuid, &name) {
             store::save();
         }
-        data
     }
 }
 
@@ -152,10 +166,12 @@ impl EventHandler<PlayerJoinEvent> for JoinHandler {
 struct LeaveHandler;
 
 impl EventHandler<PlayerLeaveEvent> for LeaveHandler {
-    fn handle(&self, _server: Server, data: PlayerLeaveEventData) -> PlayerLeaveEventData {
+    async fn handle(&self, _server: Server, event: EventRef<'_, PlayerLeaveEvent>) {
+        let Ok(data) = event.get() else {
+            return;
+        };
         let uuid = data.player.get_id().to_string();
         store::forget_runtime(&uuid);
         store::save();
-        data
     }
 }
