@@ -1,6 +1,6 @@
 [package]
 name = "headfx"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Per-player looping particle effects above the head for the Pumpkin Minecraft server"
 license = "MIT"
